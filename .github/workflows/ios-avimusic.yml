@@ -10,15 +10,23 @@ on:
         description: "Release notes shown in AltStore"
         required: false
         default: ""
+      runner:
+        description: "Runner label"
+        required: false
+        default: "macos-26"
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Select newest Xcode 26+
+        run: |
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          echo "using $X"; [ -n "$X" ] && sudo xcode-select -s "$X"
       - name: Toolchain info
         run: |
           xcodebuild -version
