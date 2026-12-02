@@ -1,0 +1,84 @@
+name: Avi Music unsigned IPA
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Marketing version for AltStore, e.g. 0.1.0 (empty = no release)"
+        required: false
+        default: ""
+      notes:
+        description: "Release notes shown in AltStore"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-version --sdk iphoneos
+      - name: Build unsigned (device)
+        working-directory: Aura
+        run: |
+          set -o pipefail
+          xcodebuild -project Aura.xcodeproj -scheme Aura \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath ../build clean build 2>&1 | tee ../build.log | tail -60
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Aura.app Payload/
+          ls Payload/Aura.app | head -40
+          ls Payload/Aura.app/PlugIns 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleDisplayName' -c 'Print :MinimumOSVersion' Payload/Aura.app/Info.plist
+          zip -qr avi-music.ipa Payload
+      - name: Publish GitHub release and AltStore source
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          gh release delete "v$VER" --cleanup-tag -y 2>/dev/null || true
+          gh release create "v$VER" avi-music.ipa --title "v$VER" --notes "${NOTES:-v$VER}"
+          python3 - <<'PY'
+          import json, os, datetime
+          v=os.environ['VER']; n=os.environ['NOTES'] or 'v'+v
+          repo='avrahamyona/avi-music-ios'
+          ver={"version":v,"date":datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+               "size":os.path.getsize('avi-music.ipa'),
+               "downloadURL":f"https://github.com/{repo}/releases/download/v{v}/avi-music.ipa",
+               "localizedDescription":n,"minOSVersion":"26.0"}
+          try: old=json.load(open('altstore.json'))
+          except Exception: old=None
+          vers=[ver]+[x for x in old['apps'][0]['versions'] if x['version']!=v] if old else [ver]
+          src={"name":"Avi Music","identifier":"com.avrahamyona.avimusic.source",
+               "sourceURL":f"https://raw.githubusercontent.com/{repo}/main/altstore.json",
+               "apps":[{"name":"Avi Music","bundleIdentifier":"com.avrahamyona.avimusic",
+                 "developerName":"Avraham Yona","subtitle":"YouTube music player",
+                 "localizedDescription":"Avi Music, a music player based on Aura (GPL-3.0).",
+                 "iconURL":f"https://raw.githubusercontent.com/{repo}/main/Aura/Aura/AppIcon.icon/Assets/logo.png",
+                 "tintColor":"FA2D48","versions":vers,"appPermissions":{"entitlements":[],"privacy":{}}}],
+               "news":[]}
+          json.dump(src,open('altstore.json','w'),indent=2)
+          PY
+          git config user.name ci && git config user.email ci@example.invalid
+          git add altstore.json && git commit -qm "AltStore source v$VER" && git pull -q --rebase origin main && git push origin HEAD:main
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: avi-music.ipa
+          path: avi-music.ipa
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build.log
+          path: build.log

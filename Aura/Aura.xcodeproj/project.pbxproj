@@ -1158,13 +1158,11 @@
 				E10000070000000000000002 /* Resources */,
 				E100000700000000000000F0 /* Embed display fonts if present */,
 				E10000070000000000000005 /* Embed Foundation Extensions */,
-				AB0B341B9B9F60FFB041240E /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				E1000000C000000000000001 /* PBXTargetDependency */,
-				16B5EBD935B2182EB7BA26DE /* PBXTargetDependency */,
 			);
 			name = Aura;
 			productName = Aura;
@@ -1877,7 +1875,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AuraWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1939,7 +1937,7 @@
 				EXCLUDED_SOURCE_FILE_NAMES = AuraWatch.app;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aura/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -1970,7 +1968,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AuraWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(AURA_BUNDLE_BASE)";
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2031,7 +2029,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AuraWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(AURA_BUNDLE_BASE)";
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2081,7 +2079,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AuraWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(AURA_BUNDLE_BASE)";
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2110,7 +2108,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aura/TV/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2152,7 +2150,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
-				AURA_BUNDLE_BASE = com.aura.goldian;
+				AURA_BUNDLE_BASE = com.avrahamyona.avimusic;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -2216,7 +2214,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
-				AURA_BUNDLE_BASE = com.aura.goldian;
+				AURA_BUNDLE_BASE = com.avrahamyona.avimusic;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -2280,7 +2278,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aura/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -2311,7 +2309,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aura/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -2339,7 +2337,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AuraWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2366,7 +2364,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AuraWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2389,7 +2387,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
-				AURA_BUNDLE_BASE = com.adrbn.aura;
+				AURA_BUNDLE_BASE = com.avrahamyona.avimusic;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -2482,7 +2480,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aura/TV/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -2511,7 +2509,7 @@
 				DEVELOPMENT_TEAM = 2TWQF4T93E;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aura/TV/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Aura;
+				INFOPLIST_KEY_CFBundleDisplayName = "Avi Music";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
 				LD_RUNPATH_SEARCH_PATHS = (
