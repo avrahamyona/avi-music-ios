@@ -485,7 +485,13 @@ final class SpokenRequestHandler: NSObject, INPlayMediaIntentHandling, INUpdateM
         default: typed = genre != nil ? styles : []
         }
         // With an artist given alongside a title, the title is what was asked for.
-        let all = both.count == 2 ? songs + albums + artists : artists + lists + albums + songs + styles
+        var all: [INMediaItem] = []
+        if both.count == 2 {
+            all.append(contentsOf: songs); all.append(contentsOf: albums); all.append(contentsOf: artists)
+        } else {
+            all.append(contentsOf: artists); all.append(contentsOf: lists); all.append(contentsOf: albums)
+            all.append(contentsOf: songs); all.append(contentsOf: styles)
+        }
         let exact = all.filter { Self.same($0.title ?? "", named ?? said) }
         guard let pick = typed.first ?? exact.first ?? all.first else { return [.unsupported()] }
         return [.success(with: pick)]
