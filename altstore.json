@@ -1,0 +1,31 @@
+{
+  "name": "Avi Music",
+  "identifier": "com.avrahamyona.avimusic.source",
+  "sourceURL": "https://raw.githubusercontent.com/avrahamyona/avi-music-ios/main/altstore.json",
+  "apps": [
+    {
+      "name": "Avi Music",
+      "bundleIdentifier": "com.avrahamyona.avimusic",
+      "developerName": "Avraham Yona",
+      "subtitle": "YouTube music player",
+      "localizedDescription": "Avi Music, a music player based on Aura (GPL-3.0).",
+      "iconURL": "https://raw.githubusercontent.com/avrahamyona/avi-music-ios/main/Aura/Aura/AppIcon.icon/Assets/logo.png",
+      "tintColor": "FA2D48",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "date": "2026-12-02T23:47:55Z",
+          "size": 10992031,
+          "downloadURL": "https://github.com/avrahamyona/avi-music-ios/releases/download/v0.1.0/avi-music.ipa",
+          "localizedDescription": "Stage 1: Aura base, Avi Music name and icon",
+          "minOSVersion": "26.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
