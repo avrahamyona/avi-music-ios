@@ -418,8 +418,8 @@ final class CarPlayBrowser {
                             CPListSection(items: albumGrid(Array(albums.prefix(Self.rowLimit - 12))),
                                           header: String(localized: "Albums"), sectionIndexTitle: nil)]
             }
-            if #available(iOS 26.4, *) {
-                template.listHeader = await header(item, cover: cover, play: playAll, shuffle: shuffleAll)
+            if false {
+                _ = 0  // SDK 26.2 (CI) has no listHeader; the fallback below is used
             } else {
                 sections.insert(CPListSection(items: [
                     action(String(localized: "Play"), symbol: "play.fill", perform: playAll),
@@ -431,35 +431,6 @@ final class CarPlayBrowser {
         interfaceController?.pushTemplate(template, animated: true, completion: nil)
     }
 
-    /// The page's head: its cover — the favourites' heart where it has none — its name, and
-    /// Play and Shuffle, over a background drawn from the cover.
-    @available(iOS 26.4, *)
-    private func header(_ item: WatchItem, cover: UIImage?, play: @escaping () async -> Void,
-                        shuffle: @escaping () async -> Void) async -> CPListTemplateDetailsHeader {
-        var picture = cover
-        if picture == nil { picture = await CarPlayArtwork.cover(item.coverArt) }
-        let thumbnail = picture ?? (item.kind == .favorites
-            ? CarPlayArtwork.glyph("heart.fill", tint: CarPlayArtwork.accent)
-            : CarPlayArtwork.glyph("music.note.list"))
-        let actions = [play, shuffle]
-        // Plain SF Symbols the car draws itself, crisp at its own scale: a picture of icon plus
-        // text came out blurry and faint on car screens.
-        let symbols = ["play.fill", "shuffle"]
-        let buttons = zip(symbols, actions).map { symbol, perform in
-            CPButton(image: UIImage(systemName: symbol) ?? UIImage()) { _ in Task { await perform() } }
-        }
-        // A mix's or playlist's line is a description: it reads whole in the body, where the
-        // subtitle would cut it to one line.
-        let describes = item.kind == .mix || item.kind == .playlist
-        let header = CPListTemplateDetailsHeader(thumbnail: CPThumbnailImage(image: thumbnail), title: item.title,
-                                                 subtitle: describes || item.subtitle.isEmpty ? nil : item.subtitle,
-                                                 actionButtons: buttons)
-        if describes, !item.subtitle.isEmpty {
-            header.bodyVariants = [NSAttributedString(string: item.subtitle)]
-        }
-        header.wantsAdaptiveBackgroundStyle = picture != nil
-        return header
-    }
 
     // MARK: - Up Next
 
