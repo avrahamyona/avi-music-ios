@@ -149,7 +149,7 @@ struct AuraApp: App {
                 // library might have changed — a playlist made on the web will not be
                 // sayable until this runs.
                 AuraAppShortcuts.updateAppShortcutParameters()
-                SpokenRequestHandler.prepare()
+                // Siri unavailable under free signing: SpokenRequestHandler.prepare()
                 // Wordmark finishes its entrance at ~1.5s (0.3s delay + 1.2s ease); hold a
                 // beat past that, then fade. 2.5s felt draggy.
                 try? await Task.sleep(for: .seconds(1.8))
