@@ -135,14 +135,14 @@ struct AuraApp: App {
                 LibraryIndex.shared.refreshIfNeeded()
                 await DownloadManager.shared.syncKeptPlaylists()
             }
-            .task { await SharePlay.shared.observeSessions() }
+            // SharePlay needs a paid-signing entitlement; observing sessions without it can kill the app at launch.
             .alert(SharePlay.shared.notice ?? "", isPresented: Binding(
                 get: { SharePlay.shared.notice != nil },
                 set: { if !$0 { SharePlay.shared.notice = nil } })) {}
             .task {
                 // Pinned playlists follow you between devices; start listening for the
                 // Mac's changes before anything can touch them here.
-                PinSync.shared.start()
+                // PinSync.shared.start()  // iCloud needs a paid-signing entitlement
                 RemoteLink.shared.start()
                 // Spoken shortcut phrases match a parameter only against values handed to
                 // the system in advance, so the vocabulary has to be refreshed whenever the
