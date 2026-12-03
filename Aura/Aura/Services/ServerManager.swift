@@ -291,6 +291,7 @@ final class ServerManager {
     /// again by itself once it can. Only with something downloaded: offline mode shows the
     /// downloads, and with none it would be an empty screen in place of the error states.
     private func goOfflineAutomatically(announce: Bool) {
+        if let server = currentServer, AviEngine.isAvi(server) { return }
         guard !AppSettings.shared.offlineMode, !DownloadManager.shared.downloadedSongs.isEmpty else { return }
         AppSettings.shared.offlineMode = true
         AppSettings.shared.save()
@@ -324,6 +325,19 @@ final class ServerManager {
         guard currentServer != nil, !isSettlingMode else { return }
         isSettlingMode = true
         defer { isSettlingMode = false }
+
+        // Avi Music has nothing downloaded, so offline mode only ever shows an empty screen: always open online.
+        if let server = currentServer, AviEngine.isAvi(server) {
+            if AppSettings.shared.offlineMode {
+                AppSettings.shared.offlineMode = false
+                AppSettings.shared.save()
+            }
+            wasAutoOffline = false
+            await waitForFirstPath()
+            let ok = await testConnection(timeout: 15)
+            AppLogger.shared.log("🔌 Opened online (Avi Music) — server \(ok ? "answered" : "unreachable")")
+            return
+        }
 
         await waitForFirstPath()
         var reachable = false

@@ -557,6 +557,13 @@ struct ConnectionBanner: View {
                 Text(serverManager.hasNetwork ? "Server unreachable" : "No connection")
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
+                if serverManager.hasNetwork, let detail = serverManager.connectionError {
+                    // Avi Music: say why, so a failure can be read off the screen.
+                    Text(String(detail.prefix(60)))
+                        .font(.system(size: 9))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
 
                 if serverManager.hasNetwork {
                     Button {
