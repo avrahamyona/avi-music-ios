@@ -1,0 +1,57 @@
+name: Launch test (simulator, crash logs)
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        required: false
+        default: "macos-26"
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode 26+
+        run: |
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          echo "using $X"; sudo xcode-select -s "$X"
+      - name: Build for simulator (unsigned)
+        working-directory: Aura
+        run: |
+          set -o pipefail
+          xcodebuild -project Aura.xcodeproj -scheme Aura -configuration Release \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath ../build-sim build 2>&1 | tail -5
+      - name: Launch and collect logs
+        continue-on-error: true
+        run: |
+          set +e
+          exec > >(tee launch.log) 2>&1
+          xcrun simctl list runtimes available
+          RT=$(xcrun simctl list runtimes available | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]*' | tail -1)
+          echo "runtime=$RT"
+          if [ -z "$RT" ]; then xcodebuild -downloadPlatform iOS; RT=$(xcrun simctl list runtimes available | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]*' | tail -1); fi
+          DT=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-1[0-9][^)]*' | grep -v -E 'Pro|Plus|Air|e$' | head -1)
+          UDID=$(xcrun simctl create t "$DT" "$RT")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          APP=build-sim/Build/Products/Release-iphonesimulator/Aura.app
+          xcrun simctl install "$UDID" "$APP"; echo "install rc=$?"
+          xcrun simctl launch --console-pty "$UDID" com.avrahamyona.avimusic > console.log 2>&1 &
+          sleep 12
+          xcrun simctl io "$UDID" screenshot shot.png
+          echo "--- processes"; xcrun simctl spawn "$UDID" launchctl list | grep -i avimusic
+          echo "--- console"; cat console.log | head -60
+          echo "--- crash reports"; ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null
+          for f in ~/Library/Logs/DiagnosticReports/Aura*; do echo "== $f"; head -c 6000 "$f"; done
+          echo "--- log"
+          xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "Aura" OR eventMessage CONTAINS "avimusic"' | tail -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch
+          path: |
+            launch.log
+            shot.png
