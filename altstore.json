@@ -13,6 +13,14 @@
       "tintColor": "FA2D48",
       "versions": [
         {
+          "version": "0.1.2",
+          "date": "2026-12-03T16:23:58Z",
+          "size": 10968894,
+          "downloadURL": "https://github.com/avrahamyona/avi-music-ios/releases/download/v0.1.2/avi-music.ipa",
+          "localizedDescription": "Fix launch crash: Siri request removed (no Siri entitlement under free signing)",
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "0.1.1",
           "date": "2026-12-03T14:42:23Z",
           "size": 10992049,
