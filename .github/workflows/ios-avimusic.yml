@@ -38,6 +38,7 @@ jobs:
           xcodebuild -project Aura.xcodeproj -scheme Aura \
             -configuration Release -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="${{ inputs.version || '0.0.0' }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             -derivedDataPath ../build clean build 2>&1 | tee ../build.log | tail -60
       - name: Package IPA
         run: |
@@ -45,7 +46,13 @@ jobs:
           cp -r build/Build/Products/Release-iphoneos/Aura.app Payload/
           ls Payload/Aura.app | head -40
           ls Payload/Aura.app/PlugIns 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleDisplayName' -c 'Print :MinimumOSVersion' Payload/Aura.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleDisplayName' -c 'Print :MinimumOSVersion' Payload/Aura.app/Info.plist
+          if [ -n "${{ inputs.version }}" ]; then
+            V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/Aura.app/Info.plist)
+            W=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/Aura.app/PlugIns/AuraWidgetExtension.appex/Info.plist)
+            echo "app=$V widget=$W want=${{ inputs.version }}"
+            [ "$V" = "${{ inputs.version }}" ] && [ "$W" = "${{ inputs.version }}" ] || { echo "VERSION MISMATCH"; exit 1; }
+          fi
           zip -qr avi-music.ipa Payload
       - name: Publish GitHub release and AltStore source
         if: inputs.version != ''
