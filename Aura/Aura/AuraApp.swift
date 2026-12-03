@@ -55,7 +55,7 @@ struct AuraApp: App {
     @State private var showSplash = true
     @State private var showOnboarding = false
     /// True during first-launch onboarding — keeps ContentView hidden behind splash
-    @State private var isFirstLaunchFlow = !UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
+    @State private var isFirstLaunchFlow = false  // Avi Music: no connect screen, the server is built in
 
     init() {
         UIScrollView.appearance().showsVerticalScrollIndicator = false

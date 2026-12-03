@@ -105,6 +105,8 @@ final class AudioCacheManager: NSObject, AVAssetResourceLoaderDelegate, @uncheck
     /// Non-cached files use the real URL directly for instant progressive playback,
     /// with a background download to populate the cache.
     func playerItem(songId: String, server: ServerConfig, bitRate: Int?, songSuffix: String? = nil, songContentType: String? = nil) -> AVPlayerItem {
+        // Avi Music: stream straight from YouTube, nothing stored.
+        if AviEngine.isAvi(server) { return AviEngine.item(id: songId) }
         // Check for offline download first (these have proper file extensions)
         if let localURL = DownloadManager.shared.localURL(for: songId) {
             AppLogger.shared.log("📀 Playing from download: \(songId)")
@@ -223,6 +225,7 @@ final class AudioCacheManager: NSObject, AVAssetResourceLoaderDelegate, @uncheck
     /// filled now if it isn't yet. Handed back under its format's own extension, which
     /// decoders go by, as a link beside the cache's file. Nil when the server can't send it.
     func localCopy(of song: Song, server: ServerConfig, bitRate: Int?) async -> URL? {
+        if AviEngine.isAvi(server) { return nil }
         if let local = DownloadManager.shared.localURL(for: song.id) { return local }
         let transcoded = shouldTranscodeStream(songSuffix: song.suffix, songContentType: song.contentType)
         let file = cacheFileURL(songId: song.id, bitRate: bitRate, transcoded: transcoded)
@@ -256,7 +259,7 @@ final class AudioCacheManager: NSObject, AVAssetResourceLoaderDelegate, @uncheck
 
     /// Prefetch a song into cache without playing it
     func prefetch(songId: String, server: ServerConfig, bitRate: Int?, songSuffix: String? = nil, songContentType: String? = nil) {
-        guard AppSettings.shared.cacheEnabled else { return }
+        guard AppSettings.shared.cacheEnabled, !AviEngine.isAvi(server) else { return }
 
         let usesTranscoding = shouldTranscodeStream(songSuffix: songSuffix, songContentType: songContentType)
 
@@ -663,5 +666,175 @@ final class AudioCacheManager: NSObject, AVAssetResourceLoaderDelegate, @uncheck
         }
         // Default to MP3 (most common transcoded format)
         return UTType.mp3.identifier
+    }
+}
+
+
+// MARK: - Avi Music engine (YouTube, streaming only)
+
+/// The Avi Music server answers search; the audio itself is asked of YouTube straight from the phone (a home IP is
+/// not bot-walled the way a datacenter is), falling back to the Avi Music audio worker. Bytes go to the player and
+/// are never written to disk.
+enum AviEngine {
+    static let host = "avi-music-server.avi-music.workers.dev"
+    static let serverURL = "https://avi-music-server.avi-music.workers.dev"
+    static let audioWorker = "https://avi-music-audio.avi-music.workers.dev/audio/"
+    static func isAvi(_ s: ServerConfig) -> Bool { s.url.contains(host) }
+    static let queue = DispatchQueue(label: "avimusic.stream")
+    static func item(id: String) -> AVPlayerItem {
+        let asset = AVURLAsset(url: URL(string: "avimusic://stream/\(id)")!)
+        asset.resourceLoader.setDelegate(AviStreamLoader.shared, queue: queue)
+        return AVPlayerItem(asset: asset)
+    }
+}
+
+final class YTFormat {
+    let url: URL; let mime: String; var length: Int; let ua: String
+    init(url: URL, mime: String, length: Int, ua: String) { self.url = url; self.mime = mime; self.length = length; self.ua = ua }
+}
+
+enum YTExtract {
+    struct Client {
+        let name: String; let version: String; let id: String; let ua: String; let extra: [String: Any]
+        var embedUrl: String? = nil
+    }
+    static let key = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+    static let clients: [Client] = [
+        Client(name: "ANDROID_VR", version: "1.60.19", id: "28",
+               ua: "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+               extra: ["deviceMake": "Oculus", "deviceModel": "Quest 3", "androidSdkVersion": 32, "osName": "Android", "osVersion": "12L"]),
+        Client(name: "IOS", version: "20.10.4", id: "5",
+               ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+               extra: ["deviceMake": "Apple", "deviceModel": "iPhone16,2", "osName": "iPhone", "osVersion": "18.3.2.22D82"]),
+        Client(name: "ANDROID", version: "20.10.38", id: "3",
+               ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+               extra: ["androidSdkVersion": 34, "osName": "Android", "osVersion": "14"]),
+        Client(name: "WEB_EMBEDDED_PLAYER", version: "1.20261126.01.00", id: "56",
+               ua: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+               extra: ["clientScreen": "EMBED"], embedUrl: "https://www.youtube.com/embed/"),
+        Client(name: "TVHTML5_SIMPLY_EMBEDDED_PLAYER", version: "2.0", id: "85",
+               ua: "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)",
+               extra: ["clientScreen": "EMBED"], embedUrl: "https://www.youtube.com/embed/"),
+    ]
+
+    static func resolve(_ vid: String) async -> YTFormat? {
+        for c in clients {
+            guard let u = URL(string: "https://www.youtube.com/youtubei/v1/player?key=\(key)&prettyPrint=false") else { continue }
+            var req = URLRequest(url: u); req.httpMethod = "POST"; req.timeoutInterval = 10
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue(c.ua, forHTTPHeaderField: "User-Agent")
+            req.setValue(c.id, forHTTPHeaderField: "X-YouTube-Client-Name")
+            req.setValue(c.version, forHTTPHeaderField: "X-YouTube-Client-Version")
+            var client: [String: Any] = ["clientName": c.name, "clientVersion": c.version, "hl": "en"]
+            for (k, v) in c.extra { client[k] = v }
+            var context: [String: Any] = ["client": client]
+            if let e = c.embedUrl { context["thirdParty"] = ["embedUrl": e + vid] }
+            let body: [String: Any] = ["context": context, "videoId": vid, "contentCheckOk": true, "racyCheckOk": true]
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            guard let (d, r) = try? await URLSession.shared.data(for: req),
+                  (r as? HTTPURLResponse)?.statusCode == 200,
+                  let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+                  ((j["playabilityStatus"] as? [String: Any])?["status"] as? String) == "OK",
+                  let sd = j["streamingData"] as? [String: Any] else { continue }
+            let muxed = ((sd["formats"] as? [[String: Any]]) ?? []).filter {
+                $0["url"] != nil && (($0["mimeType"] as? String) ?? "").contains("video/mp4") }
+            let aud = ((sd["adaptiveFormats"] as? [[String: Any]]) ?? []).filter {
+                $0["url"] != nil && (($0["mimeType"] as? String) ?? "").contains("audio/mp4") }
+            func br(_ f: [String: Any]) -> Int { (f["bitrate"] as? Int) ?? 0 }
+            // Audio-only first (smaller, no video track); the muxed mp4 is the fallback.
+            guard let best = aud.max(by: { br($0) < br($1) }) ?? muxed.max(by: { br($0) < br($1) }),
+                  let urlStr = best["url"] as? String, let url = URL(string: urlStr) else { continue }
+            let mime = (((best["mimeType"] as? String) ?? "video/mp4").split(separator: ";").first).map(String.init) ?? "video/mp4"
+            var len = Int((best["contentLength"] as? String) ?? "") ?? 0
+            if len == 0 { len = await probeLength(url, ua: c.ua) }
+            guard len > 0 else { continue }
+            return YTFormat(url: url, mime: mime, length: len, ua: c.ua)
+        }
+        return nil
+    }
+
+    static func probeLength(_ url: URL, ua: String) async -> Int {
+        var r = URLRequest(url: url); r.setValue("bytes=0-0", forHTTPHeaderField: "Range"); r.setValue(ua, forHTTPHeaderField: "User-Agent")
+        guard let (_, resp) = try? await URLSession.shared.data(for: r),
+              let cr = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Range"),
+              let n = cr.split(separator: "/").last, let v = Int(n) else { return 0 }
+        return v
+    }
+
+    /// Last resort: the Avi Music audio worker.
+    static func viaWorker(_ vid: String) async -> YTFormat? {
+        guard let url = URL(string: AviEngine.audioWorker + vid) else { return nil }
+        let ua = "Mozilla/5.0"
+        var r = URLRequest(url: url); r.timeoutInterval = 15
+        r.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        guard let (_, resp) = try? await URLSession.shared.data(for: r), let h = resp as? HTTPURLResponse, h.statusCode == 206,
+              let cr = h.value(forHTTPHeaderField: "Content-Range"), let n = cr.split(separator: "/").last, let len = Int(n), len > 0
+        else { return nil }
+        return YTFormat(url: url, mime: "audio/mp4", length: len, ua: ua)
+    }
+}
+
+/// Serves the player's byte-range requests for `avimusic://stream/<videoId>`: it finds the stream when first asked,
+/// then reads it from YouTube in bounded chunks. Nothing is kept on disk.
+final class AviStreamLoader: NSObject, AVAssetResourceLoaderDelegate {
+    static let shared = AviStreamLoader()
+    private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private var formats: [String: (YTFormat, Date)] = [:]
+    private let lock = NSLock()
+
+    func resourceLoader(_ rl: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource lr: AVAssetResourceLoadingRequest) -> Bool {
+        guard lr.request.url?.scheme == "avimusic" else { return false }
+        let t = Task { await self.serve(lr) }
+        lock.lock(); tasks[ObjectIdentifier(lr)] = t; lock.unlock()
+        return true
+    }
+    func resourceLoader(_ rl: AVAssetResourceLoader, didCancel lr: AVAssetResourceLoadingRequest) {
+        lock.lock(); tasks[ObjectIdentifier(lr)]?.cancel(); tasks[ObjectIdentifier(lr)] = nil; lock.unlock()
+    }
+
+    private func format(_ id: String) async -> YTFormat? {
+        lock.lock(); let hit = formats[id]; lock.unlock()
+        if let (f, at) = hit, Date().timeIntervalSince(at) < 3 * 3600 { return f }
+        let f: YTFormat?
+        if let own = await YTExtract.resolve(id) { f = own } else { f = await YTExtract.viaWorker(id) }
+        if let f { lock.lock(); formats[id] = (f, Date()); lock.unlock() }
+        return f
+    }
+
+    private func serve(_ lr: AVAssetResourceLoadingRequest) async {
+        defer { lock.lock(); tasks[ObjectIdentifier(lr)] = nil; lock.unlock() }
+        guard let id = lr.request.url?.lastPathComponent, let fmt = await format(id) else {
+            lr.finishLoading(with: URLError(.resourceUnavailable)); return
+        }
+        if let info = lr.contentInformationRequest {
+            info.contentType = fmt.mime.contains("audio") ? "com.apple.m4a-audio" : "public.mpeg-4"
+            info.contentLength = Int64(fmt.length)
+            info.isByteRangeAccessSupported = true
+        }
+        if let dr = lr.dataRequest {
+            var offset = dr.requestedOffset
+            let end = min(dr.requestedOffset + Int64(dr.requestedLength), Int64(fmt.length))
+            while offset < end {
+                if Task.isCancelled { return }
+                let last = min(end, offset + 1_048_576) - 1
+                guard let data = await chunk(fmt, offset, last), !data.isEmpty else {
+                    lock.lock(); formats[id] = nil; lock.unlock()
+                    lr.finishLoading(with: URLError(.badServerResponse)); return
+                }
+                dr.respond(with: data)
+                offset += Int64(data.count)
+            }
+        }
+        lr.finishLoading()
+    }
+
+    private func chunk(_ fmt: YTFormat, _ a: Int64, _ b: Int64) async -> Data? {
+        var r = URLRequest(url: fmt.url); r.timeoutInterval = 20
+        r.setValue("bytes=\(a)-\(b)", forHTTPHeaderField: "Range")
+        r.setValue(fmt.ua, forHTTPHeaderField: "User-Agent")
+        guard let (d, resp) = try? await URLSession.shared.data(for: r), let h = resp as? HTTPURLResponse else { return nil }
+        if h.statusCode == 206 { return d }
+        if h.statusCode == 200, d.count > Int(a) { return d.subdata(in: Int(a)..<min(d.count, Int(b) + 1)) }
+        return nil
     }
 }

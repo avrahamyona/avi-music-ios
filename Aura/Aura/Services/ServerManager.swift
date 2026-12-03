@@ -72,6 +72,17 @@ final class ServerManager {
            let decoded = try? JSONDecoder().decode(ServerConfig.self, from: data) {
             currentServer = decoded
         }
+        // Avi Music: the one server is built in, so there is no connect screen.
+        if !servers.contains(where: { AviEngine.isAvi($0) }) {
+            let avi = ServerConfig(url: AviEngine.serverURL, username: "avi", password: "avi", friendlyName: "Avi Music")
+            servers = [avi]
+            currentServer = avi
+            saveServers()
+            saveCurrentServer()
+        } else if let avi = servers.first(where: { AviEngine.isAvi($0) }), currentServer.map({ !AviEngine.isAvi($0) }) ?? true {
+            currentServer = avi
+            saveCurrentServer()
+        }
         #if DEBUG
         // tools/app-store-shots/shoot.sh points a fresh install at a demo server, past onboarding:
         // `-shotServer <url> -shotUser <name> -shotPassword <password>`.

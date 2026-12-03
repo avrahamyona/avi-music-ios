@@ -357,6 +357,7 @@ final class DownloadManager: NSObject {
     }
 
     func downloadEntireLibrary(server: ServerConfig, progress: @escaping @MainActor (String?) -> Void) async {
+        if AviEngine.isAvi(server) { return }
         await progress(String(localized: "Scanning library..."))
         do {
             let allSongs = try await allServerSongs(server: server, progress: progress)
@@ -506,6 +507,8 @@ final class DownloadManager: NSObject {
 
     @MainActor
     func downloadSong(_ song: Song, groupId: String? = nil) async {
+        // Avi Music streams from YouTube and stores no audio.
+        if let server = ServerManager.shared.currentServer, AviEngine.isAvi(server) { return }
         guard !isDownloaded(song.id), !activeDownloads.contains(song.id) else {
             // If already downloaded, count it towards the group
             if let gid = groupId {
@@ -868,6 +871,7 @@ final class DownloadManager: NSObject {
     ///   halt isn't accidentally cleared between albums.
     @MainActor
     func downloadAlbum(_ songs: [Song], groupId: String? = nil, name: String? = nil, isBatchStart: Bool = true) async {
+        if let server = ServerManager.shared.currentServer, AviEngine.isAvi(server) { return }
         if isBatchStart {
             isHalted = false
             for song in songs { cancelledIds.remove(song.id); pausedIds.remove(song.id) }
