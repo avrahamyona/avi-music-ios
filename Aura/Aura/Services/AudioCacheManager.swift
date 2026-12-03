@@ -838,3 +838,125 @@ final class AviStreamLoader: NSObject, AVAssetResourceLoaderDelegate {
         return nil
     }
 }
+
+// MARK: - Avi Music, answered on the phone
+
+/// Answers the Subsonic calls the app makes, straight from YouTube Music, with no server in between. A phone behind a
+/// filter that blocks the Worker still searches and plays. Nothing is stored; covers are the YouTube image address.
+enum AviLocal {
+    static func isAviURL(_ url: URL) -> Bool { url.host == AviEngine.host }
+
+    private static func envelope(_ body: [String: Any]) -> Data {
+        var r: [String: Any] = ["status": "ok", "version": "1.16.1", "type": "AviMusic", "serverVersion": "0.2.1", "openSubsonic": true]
+        for (k, v) in body { r[k] = v }
+        return (try? JSONSerialization.data(withJSONObject: ["subsonic-response": r])) ?? Data()
+    }
+    private static func failure(_ message: String) -> Data {
+        let r: [String: Any] = ["status": "failed", "version": "1.16.1", "type": "AviMusic", "openSubsonic": true,
+                                "error": ["code": 0, "message": message]]
+        return (try? JSONSerialization.data(withJSONObject: ["subsonic-response": r])) ?? Data()
+    }
+
+    static func handle(_ url: URL) async -> Data {
+        let ep = url.lastPathComponent.replacingOccurrences(of: ".view", with: "")
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func p(_ k: String) -> String? { items.first(where: { $0.name == k })?.value }
+        switch ep {
+        case "ping", "getScanStatus", "startScan", "scrobble", "star", "unstar", "setRating", "savePlayQueue":
+            return ep.hasPrefix("getScan") || ep == "startScan" ? envelope(["scanStatus": ["scanning": false, "count": 0]]) : envelope([:])
+        case "getLicense": return envelope(["license": ["valid": true]])
+        case "getOpenSubsonicExtensions": return envelope(["openSubsonicExtensions": [Any]()])
+        case "getMusicFolders": return envelope(["musicFolders": ["musicFolder": [["id": 1, "name": "YouTube"]]]])
+        case "search3", "search2":
+            let q = (p("query") ?? "").trimmingCharacters(in: .whitespaces)
+            guard !q.isEmpty else { return envelope(["searchResult3": [String: Any]()]) }
+            do {
+                let songs = try await searchSongs(q, count: Int(p("songCount") ?? "20") ?? 20, offset: Int(p("songOffset") ?? "0") ?? 0)
+                return envelope(["searchResult3": ["song": songs]])
+            } catch { return failure("Search failed: \(error.localizedDescription)") }
+        case "getSong":
+            guard let id = p("id"), let song = await oembedSong(id) else { return failure("Song not found") }
+            return envelope(["song": song])
+        case "getArtists", "getIndexes": return envelope(["artists": ["ignoredArticles": "", "index": [Any]()]])
+        case "getAlbumList2", "getAlbumList": return envelope(["albumList2": ["album": [Any]()]])
+        case "getPlaylists": return envelope(["playlists": ["playlist": [Any]()]])
+        case "getStarred2", "getStarred": return envelope(["starred2": [String: Any]()])
+        case "getGenres": return envelope(["genres": ["genre": [Any]()]])
+        case "getRandomSongs": return envelope(["randomSongs": ["song": [Any]()]])
+        case "getSongsByGenre": return envelope(["songsByGenre": ["song": [Any]()]])
+        case "getSimilarSongs2", "getSimilarSongs": return envelope(["similarSongs2": ["song": [Any]()]])
+        case "getTopSongs": return envelope(["topSongs": ["song": [Any]()]])
+        case "getLyrics": return envelope(["lyrics": [String: Any]()])
+        case "getLyricsBySongId": return envelope(["lyricsList": ["structuredLyrics": [Any]()]])
+        case "getInternetRadioStations": return envelope(["internetRadioStations": [String: Any]()])
+        case "getPlayQueue": return envelope(["playQueue": [String: Any]()])
+        case "getNowPlaying": return envelope(["nowPlaying": [String: Any]()])
+        default: return failure("Not supported yet: \(ep)")
+        }
+    }
+
+    private static func walk(_ o: Any, _ out: inout [[String: Any]]) {
+        if let a = o as? [Any] { for v in a { walk(v, &out) } }
+        else if let d = o as? [String: Any] {
+            if let r = d["musicResponsiveListItemRenderer"] as? [String: Any] { out.append(r) }
+            for (_, v) in d { walk(v, &out) }
+        }
+    }
+
+    private static func duration(_ t: String?) -> Int? {
+        guard let t else { return nil }
+        let parts = t.split(separator: ":").compactMap { Int($0) }
+        guard parts.count >= 2, parts.count <= 3, t.allSatisfy({ $0.isNumber || $0 == ":" }) else { return nil }
+        return parts.reduce(0) { $0 * 60 + $1 }
+    }
+
+    private static func songDict(_ r: [String: Any]) -> [String: Any]? {
+        guard let id = (r["playlistItemData"] as? [String: Any])?["videoId"] as? String,
+              let cols = r["flexColumns"] as? [[String: Any]], cols.count >= 2 else { return nil }
+        func runs(_ i: Int) -> [String] {
+            let t = (cols[i]["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any])?["text"] as? [String: Any]
+            return ((t?["runs"] as? [[String: Any]]) ?? []).compactMap { $0["text"] as? String }
+        }
+        guard let title = runs(0).first else { return nil }
+        let sub = runs(1).filter { $0.trimmingCharacters(in: .whitespaces) != "•" }
+        var thumb = "https://i.ytimg.com/vi/\(id)/hqdefault.jpg"
+        if let th = ((r["thumbnail"] as? [String: Any])?["musicThumbnailRenderer"] as? [String: Any])?["thumbnail"] as? [String: Any],
+           let arr = th["thumbnails"] as? [[String: Any]], let u = arr.last?["url"] as? String {
+            thumb = u.replacingOccurrences(of: #"=w\d+-h\d+"#, with: "=w544-h544", options: .regularExpression)
+        }
+        let artist = sub.first ?? ""
+        var d: [String: Any] = ["id": id, "title": title, "artist": artist, "coverArt": thumb, "suffix": "m4a",
+                                "contentType": "audio/mp4", "bitRate": 128, "isDir": false, "mediaType": "song", "type": "music",
+                                "path": "\(artist)/\(title).m4a"]
+        if sub.count >= 3 { d["album"] = sub[1] }
+        if let dur = duration(sub.last) { d["duration"] = dur }
+        return d
+    }
+
+    static func searchSongs(_ q: String, count: Int, offset: Int) async throws -> [[String: Any]] {
+        var req = URLRequest(url: URL(string: "https://music.youtube.com/youtubei/v1/search?prettyPrint=false")!)
+        req.httpMethod = "POST"; req.timeoutInterval = 15
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("https://music.youtube.com", forHTTPHeaderField: "Origin")
+        let body: [String: Any] = ["context": ["client": ["clientName": "WEB_REMIX", "clientVersion": "1.20250101.01.00", "hl": "en", "gl": "IL"]],
+                                   "query": q, "params": "EgWKAQIIAWoKEAkQBRAKEAMQBA=="]
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let json = try JSONSerialization.jsonObject(with: data)
+        var items: [[String: Any]] = []
+        walk(json, &items)
+        var seen = Set<String>()
+        let songs = items.compactMap(songDict).filter { seen.insert($0["id"] as! String).inserted }
+        return Array(songs.dropFirst(offset).prefix(count))
+    }
+
+    private static func oembedSong(_ id: String) async -> [String: Any]? {
+        guard let u = URL(string: "https://www.youtube.com/oembed?format=json&url=" + "https://www.youtube.com/watch?v=\(id)"),
+              let (data, _) = try? await URLSession.shared.data(from: u),
+              let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let title = j["title"] as? String else { return nil }
+        let artist = ((j["author_name"] as? String) ?? "").replacingOccurrences(of: " - Topic", with: "")
+        return ["id": id, "title": title, "artist": artist, "coverArt": "https://i.ytimg.com/vi/\(id)/hqdefault.jpg", "suffix": "m4a",
+                "contentType": "audio/mp4", "isDir": false, "mediaType": "song", "type": "music"]
+    }
+}

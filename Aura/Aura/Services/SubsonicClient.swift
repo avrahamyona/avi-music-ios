@@ -56,6 +56,8 @@ actor SubsonicClient {
         guard let url = buildURL(server: server, endpoint: "ping") else {
             throw SubsonicClientError.invalidURL
         }
+        // Avi Music answers on the phone; there is nothing to reach.
+        if AviLocal.isAviURL(url) { return true }
         var request = ServerHeaders.request(url, server: server)
         if let timeout { request.timeoutInterval = timeout }
         let (data, _) = try await session.data(for: request)
@@ -527,6 +529,7 @@ actor SubsonicClient {
     private func fetchData(from url: URL) async throws -> Data {
         let endpoint = url.path.components(separatedBy: "/rest/").last?.components(separatedBy: "?").first ?? url.path
         AppLogger.shared.log("🌐 API → \(endpoint)")
+        if AviLocal.isAviURL(url) { return await AviLocal.handle(url) }
         do {
             let (data, response) = try await session.data(for: ServerHeaders.request(url))
             guard let httpResponse = response as? HTTPURLResponse,
