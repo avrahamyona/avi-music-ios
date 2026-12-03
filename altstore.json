@@ -19,14 +19,6 @@
           "downloadURL": "https://github.com/avrahamyona/avi-music-ios/releases/download/v0.1.1/avi-music.ipa",
           "localizedDescription": "Fix: app version now matches the AltStore source",
           "minOSVersion": "26.0"
-        },
-        {
-          "version": "0.1.0",
-          "date": "2026-12-02T23:47:55Z",
-          "size": 10992031,
-          "downloadURL": "https://github.com/avrahamyona/avi-music-ios/releases/download/v0.1.0/avi-music.ipa",
-          "localizedDescription": "Stage 1: Aura base, Avi Music name and icon",
-          "minOSVersion": "26.0"
         }
       ],
       "appPermissions": {
