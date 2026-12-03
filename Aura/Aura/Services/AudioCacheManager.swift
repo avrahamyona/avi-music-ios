@@ -676,8 +676,8 @@ final class AudioCacheManager: NSObject, AVAssetResourceLoaderDelegate, @uncheck
 /// not bot-walled the way a datacenter is), falling back to the Avi Music audio worker. Bytes go to the player and
 /// are never written to disk.
 enum AviEngine {
-    static let host = "avi-music-server.avi-music.workers.dev"
-    static let serverURL = "https://avi-music-server.avi-music.workers.dev"
+    static let host = "avi-music-audio.avi-music.workers.dev"
+    static let serverURL = "https://avi-music-audio.avi-music.workers.dev"
     static let audioWorker = "https://avi-music-audio.avi-music.workers.dev/audio/"
     static func isAvi(_ s: ServerConfig) -> Bool { s.url.contains(host) }
     static let queue = DispatchQueue(label: "avimusic.stream")
